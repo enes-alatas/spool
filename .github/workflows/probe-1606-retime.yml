@@ -1,0 +1,48 @@
+# Throwaway probe for #1606: the machine-only steps of a stranger's run,
+# timed on fresh runners at v0.9.0. Deleted with its branch once posted.
+name: probe-1606-retime
+on:
+  push:
+    branches: [chore/1606-retime-probe]
+permissions: {}
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: From a release, the page's block verbatim (v0.9.0)
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/enes-alatas/spool/v0.9.0/site/content/start/from-a-release.md \
+            | awk '/^```bash/{f=1;next} /^```/{if(f)exit} f' > /tmp/block.sh
+          cat /tmp/block.sh
+          # split the block at `spool images` so the download and the pulls are timed apart
+          head -n -2 /tmp/block.sh > /tmp/download.sh; tail -n 2 /tmp/block.sh > /tmp/images.sh
+          cd ~
+          t0=$(date +%s.%N); bash -e /tmp/download.sh; t1=$(date +%s.%N)
+          cd ~/spool && bash -e /tmp/images.sh; t2=$(date +%s.%N)
+          ./bin/spool >/tmp/out 2>/tmp/err & t3=$(date +%s.%N)
+          for i in $(seq 120); do curl -fsS 127.0.0.1:8080/api/health >/dev/null 2>&1 && break; sleep 0.25; done; t4=$(date +%s.%N)
+          curl -fsS 127.0.0.1:8080/api/version; echo
+          grep -o '"workstation image is this release.s"\|workstation image is this release.s' /tmp/err | head -1
+          printf 'download+install %.1fs\nimages %.1fs\nfirst start to health %.1fs\n' "$(echo "$t1-$t0"|bc)" "$(echo "$t2-$t1"|bc)" "$(echo "$t4-$t3"|bc)" | tee -a "$GITHUB_STEP_SUMMARY"
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Quick start, the README's block (v0.9.0)
+        run: |
+          go version; node --version
+          cd ~
+          t0=$(date +%s.%N)
+          git clone -q https://github.com/enes-alatas/spool && cd spool
+          git -c advice.detachedHead=false checkout -q v0.9.0
+          make build image >/tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
+          t1=$(date +%s.%N)
+          ./bin/spool >/tmp/out 2>/tmp/err & t2=$(date +%s.%N)
+          for i in $(seq 120); do curl -fsS 127.0.0.1:8080/api/health >/dev/null 2>&1 && break; sleep 0.25; done; t3=$(date +%s.%N)
+          curl -fsS 127.0.0.1:8080/api/version; echo
+          printf 'clone+make build image %.1fs\nfirst start to health %.1fs\n' "$(echo "$t1-$t0"|bc)" "$(echo "$t3-$t2"|bc)" | tee -a "$GITHUB_STEP_SUMMARY"
