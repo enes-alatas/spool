@@ -17,7 +17,7 @@
 
 Rulo makes it easy to create, manage, and talk to persistent [Claude Code](https://claude.com/claude-code) loops. Give them work, let them coordinate, and stay involved through chat.
 
-https://github.com/user-attachments/assets/8721b0cb-fcfd-415a-b766-52c930d62b18
+https://github.com/user-attachments/assets/4e0ccfa0-23d9-4167-8f4b-4caf6d1d0a7d
 
 ## What does Rulo make easier?
 
